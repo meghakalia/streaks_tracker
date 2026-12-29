@@ -65,6 +65,8 @@ async function route(request, env) {
   let match = path.match(/^\/api\/tasks\/(\d+)$/);
   if (match && method === 'PATCH') return updateTask(env, Number(match[1]), await body(request));
 
+  if (match && method === 'DELETE') return deleteTask(env, Number(match[1]));
+
   match = path.match(/^\/api\/tasks\/(\d+)\/days\/(\d{4}-\d{2}-\d{2})$/);
   if (match && method === 'PUT') {
     return setDay(env, Number(match[1]), match[2], (await body(request)).status);
@@ -276,6 +278,16 @@ async function updateTask(env, id, input) {
   await env.DB.prepare(
     'UPDATE tasks SET name = ?, icon = ?, alias = ?, alias_icon = ?, hidden = ?, start_date = ?, end_date = ? WHERE id = ?',
   ).bind(f.name, f.icon, f.alias, f.alias_icon, f.hidden, start, end, id).run();
+  return json({ ok: true });
+}
+
+// Removes the task and its history for good.
+async function deleteTask(env, id) {
+  await findTask(env, id);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM entries WHERE task_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(id),
+  ]);
   return json({ ok: true });
 }
 

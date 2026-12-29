@@ -15,7 +15,10 @@ function fakeD1() {
     first: async () => db.prepare(sql).get(...args) ?? null,
     run: async () => db.prepare(sql).run(...args),
   });
-  return { prepare };
+  const batch = async (statements) => {
+    for (const statement of statements) await statement.run();
+  };
+  return { prepare, batch };
 }
 
 function setup() {
@@ -61,6 +64,7 @@ test('visitors cannot change or export anything', async () => {
   const attempts = [
     ['POST', '/api/tasks', secret],
     ['PATCH', '/api/tasks/1', { archived: true }],
+    ['DELETE', '/api/tasks/1'],
     ['PUT', '/api/tasks/1/days/2027-01-04', { status: 'done' }],
     ['POST', '/api/timezone', { timezone: 'UTC' }],
     ['GET', '/api/export'],
@@ -139,4 +143,20 @@ test('start and end dates: defaults, limits and edits', async () => {
   assert.equal((await patch({ start_date: addDays(today, 1) })).status, 400); // would strand a ticked day
   assert.equal((await patch({ name: 'Read more' })).status, 200);
   assert.equal((await call('GET', '/api/state')).data.tasks[0].end_date, addDays(today, 90));
+});
+
+test('deleting removes one task and its history', async () => {
+  const { call, signIn } = setup();
+  const cookie = await signIn();
+  for (const name of ['Read', 'Run']) {
+    await call('POST', '/api/tasks', { cookie, body: { name, icon: '📖', times_per_week: 7 } });
+  }
+  const { today } = (await call('GET', '/api/state')).data;
+  for (const id of [1, 2]) await call('PUT', `/api/tasks/${id}/days/${today}`, { cookie, body: { status: 'done' } });
+
+  assert.equal((await call('DELETE', '/api/tasks/1', { cookie })).status, 200);
+  const state = (await call('GET', '/api/state')).data;
+  assert.deepEqual(state.tasks.map((t) => t.name), ['Run']);
+  assert.deepEqual(state.entries.map((e) => e.task_id), [2]);
+  assert.equal((await call('DELETE', '/api/tasks/1', { cookie })).status, 404);
 });

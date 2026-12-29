@@ -1,6 +1,7 @@
 name = "streaks"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
+account_id = "6dd5fedc3e44bd0fb14e6c1d3d644d79"
 
 [assets]
 directory = "public"
@@ -9,4 +10,4 @@ directory = "public"
 binding = "DB"
 database_name = "streaks"
 # Replace with the id printed by `npx wrangler d1 create streaks` before deploying.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "069ce9bf-356c-4516-8cb4-c18b7b146e47"

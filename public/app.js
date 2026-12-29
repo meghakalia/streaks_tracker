@@ -188,6 +188,7 @@ function taskCard(task) {
       h('span', { class: 'name' }, task.name),
       h('span', { class: 'count' }, `${count} ${count === 1 ? 'day' : 'days'}`),
       state.owner && h('button', { 'aria-label': `More for ${task.name}`, onclick: () => menuDialog(task) }, '⋯'),
+      state.owner && h('button', { class: 'soft', title: 'Delete', 'aria-label': `Delete ${task.name}`, onclick: () => deleteTask(task) }, '✕'),
     ),
     !finished(task) && h('div', { class: 'week' }, ...weekDates(state.today).map((date, i) => dayDot(task, days, date, i))),
     h('div', { class: 'soft' }, notes.join(' · ')),
@@ -350,6 +351,17 @@ function menuDialog(task) {
     }, 'Archive'),
     h('button', { onclick: closeDialog }, 'Close'),
   ));
+}
+
+async function deleteTask(task) {
+  if (!confirm(`Are you sure you want to delete this task?\n\n"${task.name}" and its history will be gone for good.`)) return;
+  try {
+    await api('DELETE', `/api/tasks/${task.id}`);
+    if (filter === task.id) filter = 'all';
+    await load();
+  } catch (error) {
+    toast(error.message);
+  }
 }
 
 // Editing needs the real name, so fetch it just for this form.
